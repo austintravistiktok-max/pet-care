@@ -1,0 +1,20 @@
+{
+ "name": "Austin Home and Pet Care",
+ "short_name": "Austin Pet Care",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#eaf2fa",
+ "theme_color": "#10264d",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
