@@ -79,6 +79,8 @@ function draw() {
     `<div class="card">To install this app: on Android, open the Chrome menu and tap Add to Home screen. On iPhone, open in Safari, tap Share, then Add to Home Screen.</div>
     <div class="card">Save your personal link. It is how you get back to your bookings.<br>
      <a class="btn" href="${esc(wa(S.client.phone, 'My booking link: ' + link()))}">Send it to my WhatsApp</a></div>
+    <h2>My details</h2><p>${esc(S.client.name)}<br>+${esc(S.client.phone)}<br>${esc(S.client.address)}</p>
+    <button onclick="editMe()">Edit my details</button>
     <h2>Your pets</h2>${pets || 'Add your first pet below.'}
     ${field('pet', 'Pet’s name')}<label for="type">Type</label><select id="type"><option>Dog<option>Cat<option>Rabbit<option>Bird<option>Fish<option>Other</select>
     <label for="notes">Feeding, medication and behaviour notes</label><textarea id="notes"></textarea>
@@ -86,13 +88,13 @@ function draw() {
     <h2>Book</h2><p>Tick the pets above, then choose. Weekdays 15h00 to 19h00, weekends 09h00 to 17h00.</p>
     <label for="service">Service</label><select id="service">
       <option value="walk">Dog walking: R100 per dog per hour<option value="visit">Daily visits: R150 per day
-      <option value="night">Overnight stay: R200 per day<option value="nightPets">Overnight stay with pets: R250 per day</select>
+      <option value="night">Overnight stay (house only): R200 per day<option value="nightPets">Overnight stay with pets: R250 per day</select>
     ${field('from', 'Start date', 'date')}${field('to', 'End date (visits and overnight stays)', 'date')}
     ${field('time', 'Start or arrival time', 'time')}
     <label for="hours">Hours (walks only)</label><select id="hours"><option>1<option>2<option>3</select>
     <p>Cancelling within 48 hours of the start is charged in full.</p>
     <button onclick="book()">Request booking</button>
-    <h2>Your bookings</h2>${S.bookings.slice().reverse().map(clientCard).join('') || 'No bookings yet.'}`;
+    <h2>Your bookings</h2>${S.bookings.some(b => b.status === 'Pending') ? `<a class="btn" href="${esc(wa(S.wa, 'Hi Austin, I have requested a booking in the app. Please check it.'))}">Tell Austin on WhatsApp</a>` : ''}${S.bookings.slice().reverse().map(clientCard).join('') || 'No bookings yet.'}`;
 }
 
 const summary = b => `<b>${esc(S.names[b.service])}</b>, ${esc(b.status)}<br>${esc(b.from)}${b.to !== b.from ? ' to ' + esc(b.to) : ''} at ${esc(b.time)}<br>${esc(b.pets)}<br>R${esc(b.amount)}, ref ${esc(b.ref)}`;
@@ -108,7 +110,7 @@ function clientCard(b) {
 }
 
 function drawAdmin() {
-  $('app').innerHTML = '<button onclick="call(\'load\')">Refresh</button><button onclick="signOut()">Sign out</button><h2>All bookings</h2>' + (S.bookings.map(b => {
+  $('app').innerHTML = '<button onclick="call(\'load\')">Refresh</button><button onclick="signOut()">Sign out</button><h2>All bookings</h2><p>Waiting for approval: ' + S.bookings.filter(b => b.status === 'Pending').length + '</p>' + ([...S.bookings].sort((a, b) => (b.status === 'Pending') - (a.status === 'Pending')).map(b => {
     const c = b.who || {};
     const text = 'Hi ' + c.name + ', your booking ' + b.ref + ' on ' + b.from + ' at ' + b.time + ' (R' + b.amount + ') ' +
       (b.status === 'Pending' ? 'is pending. Please pay by ' + due(b) + ' to secure it, or it will be released. ' + S.bank
@@ -118,14 +120,23 @@ function drawAdmin() {
     const open = b.status === 'Pending' || b.status === 'Confirmed';
     return `<div class="card ${esc(b.status)}">${summary(b)}<br>${esc(c.name)}, ${esc(c.address)}<br><small>${pets}<br>${esc(b.note)}</small><br>
       <a class="btn" href="${esc(wa(c.phone, text))}">WhatsApp client</a>` +
-      (b.status === 'Pending' ? `<button onclick="act('paid','${r}','Confirmed. Now tap WhatsApp client.')">Mark paid</button>
+      (b.status === 'Pending' ? `<button onclick="act('paid','${r}','Confirmed. Now tap WhatsApp client.')">Approve (paid)</button>
         <button onclick="act('warn','${r}','12 hours set. Now tap WhatsApp client.')">Give 12 hours to pay</button>` : '') +
-      (open ? `<button onclick="cancel('myCancel','${r}')">I cancel</button>
+      (open ? `<button onclick="cancel('myCancel','${r}')">${b.status === 'Pending' ? 'Decline' : 'I cancel'}</button>
         <button onclick="cancel('clientCancel','${r}')">Client cancels</button>
         <input type="date" id="d${r}" value="${esc(b.from)}" aria-label="New date"><input type="time" id="t${r}" value="${esc(b.time)}" aria-label="New time">
         <button onclick="move('${r}')">Change date or time</button>` : '') + '</div>';
   }).join('') || 'No bookings yet.');
 }
+
+function editMe() {
+  const c = S.client;
+  $('app').innerHTML = '<h2>Edit my details</h2>' + field('name', 'Your name') + field('phone', 'WhatsApp number', 'tel') +
+    field('address', 'Home address') + '<button onclick="saveMe()">Save changes</button><button onclick="draw()">Back</button>';
+  $('name').value = c.name; $('phone').value = c.phone.replace(/^27/, '0'); $('address').value = c.address;
+  scrollTo(0, 0);
+}
+const saveMe = () => call('editMe', { name: val('name'), phone: val('phone'), address: val('address') }, 'Details saved.');
 
 const register = () => call('register', { name: val('name'), phone: val('phone'), address: val('address'), consent: $('ok').checked }, 'Registered. Now add your pets.');
 const addPet = () => call('addPet', { pet: val('pet'), type: val('type'), notes: val('notes') }, 'Pet added.');
